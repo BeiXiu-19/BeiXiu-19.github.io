@@ -22,11 +22,12 @@ body{margin:0;min-height:100vh;font:15px/1.5 -apple-system,'PingFang SC','Micros
 .card:active{transform:scale(.978)}
 button{font-family:inherit;color:inherit;border:0;background:none;padding:0;width:100%;cursor:pointer;transition:transform .13s}
 .h{display:none!important}
-#gate .card{padding:26px 20px 20px;text-align:center;margin-top:22vh}
+#gate .card{padding:26px 20px 20px;text-align:center;margin-top:20vh}
 .logo{width:58px;height:58px;margin:0 auto 14px;border-radius:18px;display:flex;align-items:center;justify-content:center;
  background:linear-gradient(160deg,#1d8f5f,#0d6b45);box-shadow:0 8px 22px rgba(28,180,110,.28)}
 .logo svg{width:30px;height:30px}
-h1{font-size:19px;font-weight:600;margin:0 0 18px;letter-spacing:.4px}
+h1{font-size:19px;font-weight:600;margin:0 0 6px;letter-spacing:.4px}
+.pend{font-size:12.5px;color:#7fd7a6;margin:0 0 16px;min-height:17px}
 input{width:100%;padding:14px 15px;border-radius:14px;border:1px solid rgba(255,255,255,.13);
  background:rgba(0,0,0,.32);color:#eaf1f9;font-size:16px;font-family:inherit;outline:none;text-align:center;letter-spacing:1px}
 input:focus{border-color:#3d7dd8;box-shadow:0 0 0 3px rgba(61,125,216,.15)}
@@ -59,6 +60,20 @@ input:focus{border-color:#3d7dd8;box-shadow:0 0 0 3px rgba(61,125,216,.15)}
 .lg{padding:12px 15px}
 .log{font:11px/1.8 ui-monospace,Menlo,monospace;color:#7d90a8;max-height:96px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
 .hint{font-size:11px;color:#5f7288;line-height:1.7;margin-top:10px;text-align:center;word-break:break-all}
+#auto{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(120% 80% at 50% 20%,#16233a,#070b10);z-index:9;padding:24px}
+.autoBox{text-align:center;max-width:340px}
+.ico{width:88px;height:88px;margin:0 auto 20px;border-radius:26px;display:flex;align-items:center;justify-content:center;
+ font-size:42px;line-height:1;font-weight:300}
+.ico.ok{background:linear-gradient(160deg,#1d8f5f,#0d6b45);box-shadow:0 14px 40px rgba(30,190,120,.35)}
+.ico.bad{background:linear-gradient(160deg,#b04a55,#7d2b34);box-shadow:0 14px 40px rgba(200,70,80,.3)}
+.ico.wait{background:linear-gradient(160deg,#2a3a52,#1a2536)}
+.ico.wait .spin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#6fb6ff;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#autoT{font-size:19px;font-weight:600;margin-bottom:8px}
+#autoS{font-size:13px;color:#8ba0ba;line-height:1.7;word-break:break-all}
+.closeM{margin-top:22px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+ padding:13px;border-radius:14px;font-size:14.5px;color:#cfdcea}
 </style>
 <div class=w>
 
@@ -66,6 +81,7 @@ input:focus{border-color:#3d7dd8;box-shadow:0 0 0 3px rgba(61,125,216,.15)}
   <div class=card>
     <div class=logo><svg viewBox='0 0 24 24' fill=none stroke=#fff stroke-width=2.2 stroke-linecap=round><path d='M12 3v9'/><path d='M6.5 7.5a8 8 0 1 0 11 0'/></svg></div>
     <h1>电脑开关机</h1>
+    <p class=pend id=pend></p>
     <input id=pin type=password inputmode=text autocomplete=current-password placeholder=访问口令>
     <div id=gErr class=err></div>
     <button class=enter onclick=unlock()>进入控制台</button>
@@ -112,8 +128,18 @@ input:focus{border-color:#3d7dd8;box-shadow:0 0 0 3px rgba(61,125,216,.15)}
 
 </div>
 
+<div id=auto class=h>
+  <div class=autoBox>
+    <div class="ico wait" id=ico><span class=spin></span></div>
+    <div id=autoT>处理中…</div>
+    <div id=autoS></div>
+    <button class=closeM onclick="closeAuto()">关闭</button>
+  </div>
+</div>
+
 <script>
-var K1='bx_wol_pwd_v4',K2='bx_wol_addr',TOPIC='',BASE='',pwd='',lastId='';
+var K1='bx_wol_pwd_v4',K2='bx_wol_addr',TOPIC='',BASE='',pwd='',lastId='',pending='';
+var NAME={wake:'开机',shutdown:'关机',restart:'重启',sleep:'休眠',lock:'锁屏'};
 function $(i){return document.getElementById(i)}
 function dvt(p){var a=5381,b=52711;
  for(var i=0;i<p.length;i++){var c=p.charCodeAt(i);a=((a*33)^c)>>>0;b=((b*65599)+c)>>>0}
@@ -126,7 +152,8 @@ function conn(on,t,a){$('dot').className='dot '+(on?'on':'off');$('stxt').textCo
  if(a&&a.length>6)$('addr').textContent='中转地址 '+a}
 function unlock(){var v=($('pin').value||'').trim();if(!v){$('gErr').textContent='请输入口令';return}
  $('gErr').textContent='';try{localStorage.setItem(K1,v)}catch(e){}
- setPin(v);enter()}
+ setPin(v);
+ if(pending){doAuto(pending)}else{enter()}}
 function enter(){$('gate').classList.add('h');$('panel').classList.remove('h');put('已进入控制台');pull();setInterval(pull,20000)}
 function pull(){var s=lastId?('&since='+encodeURIComponent(lastId)):'&since=1h';
  fetch(BASE+'/json?poll=1'+s+'&limit=30',{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
@@ -140,15 +167,52 @@ function pull(){var s=lastId?('&since='+encodeURIComponent(lastId)):'&since=1h';
   conn(ok,ok?'平板在线 · 服务正常':'平板在线 · 服务异常',A)
  }).catch(function(e){var a='';try{a=localStorage.getItem(K2)||''}catch(x){}
   conn(false,'中转暂时连不上，可直接点按钮',a);put('读取失败 '+(e&&e.message?e.message:e))})}
-function act(c){var N={wake:'开机',shutdown:'关机',restart:'重启',sleep:'休眠',lock:'锁屏'},nm=N[c]||c,a='';
- try{a=localStorage.getItem(K2)||''}catch(e){}
- if(a&&a.length>6){put('直连下发 '+nm);
+function act(c){var a='';try{a=localStorage.getItem(K2)||''}catch(e){}
+ if(a&&a.length>6){put('直连下发 '+NAME[c]);
   location.href='http://['+a+']:8088/go?pin='+encodeURIComponent(pwd)+'&do='+c;return}
- put('中转下发 '+nm);
+ put('中转下发 '+NAME[c]);
  fetch(BASE,{method:'POST',body:c,headers:{'Content-Type':'text/plain'}})
- .then(function(r){put(r.ok?'指令已送达 '+nm:'中转拒绝 '+r.status)})
+ .then(function(r){put(r.ok?'指令已送达 '+NAME[c]:'中转拒绝 '+r.status)})
  .catch(function(e){put('下发失败 '+(e&&e.message?e.message:e))})}
-(function(){var s='';try{s=localStorage.getItem(K1)||''}catch(e){}
- if(s){setPin(s);enter()}else{setTimeout(function(){if($('pin'))$('pin').focus()},300)}})();
+function doAuto(c){
+  $('gate').classList.add('h');$('panel').classList.add('h');
+  $('auto').classList.remove('h');
+  $('autoT').textContent=(NAME[c]||c)+' 执行中…';
+  $('autoS').textContent='正在联系家里的平板';
+  var a='';try{a=localStorage.getItem(K2)||''}catch(e){}
+  if(a&&a.length>6){
+    try{history.replaceState(null,'',location.pathname)}catch(e){}
+    location.href='http://['+a+']:8088/go?pin='+encodeURIComponent(pwd)+'&do='+c;
+    return;
+  }
+  fetch(BASE,{method:'POST',body:c,headers:{'Content-Type':'text/plain'}})
+  .then(function(r){done(r.ok,r.ok?((NAME[c]||c)+' 指令已发出'):('中转拒绝 HTTP '+r.status))})
+  .catch(function(e){done(false,'下发失败：'+(e&&e.message?e.message:e))})
+}
+function done(ok,msg){
+  $('ico').className='ico '+(ok?'ok':'bad');
+  $('ico').textContent=ok?'✓':'✕';
+  $('autoT').textContent=ok?'完成':'没成功';
+  $('autoS').textContent=msg;
+}
+function closeAuto(){
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  $('auto').classList.add('h');
+  if(pwd){enter()}else{$('gate').classList.remove('h')}
+}
+function init(){
+  var q='';try{q=(location.search||'').replace('?','')}catch(e){}
+  var m=/act=([a-z]+)/i.exec(q);
+  if(m){pending=m[1].toLowerCase();if(NAME[pending])document.title=NAME[pending]}
+  var s='';try{s=localStorage.getItem(K1)||''}catch(e){}
+  if(!s){
+    if(pending){$('pend').textContent='解锁后将自动执行：'+NAME[pending]}
+    setTimeout(function(){if($('pin'))$('pin').focus()},300);
+    return;
+  }
+  setPin(s);
+  if(pending){doAuto(pending)}else{enter()}
+}
+init();
 </script>
 </html>
